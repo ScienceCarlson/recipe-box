@@ -59,7 +59,11 @@
       <div class="meta ${miss === 0 ? "need0" : "needn"}">${miss === 0 ? "✅ Everything on hand" : `🛒 ${miss} to buy`}${r.fix && r.fix.length ? " · 🛠️ needs a fix" : ""}</div>
     </a>`;
   }
-  const chip = (label, on, data, cls) => `<button class="chip ${cls || ""}${on ? " on" : ""}" ${data} aria-pressed="${on}">${label}</button>`;
+  const chip = (label, on, data, cls, extra) => {
+    const off = extra && extra.disabled;
+    const n = extra && extra.n != null ? ` <span class="n">(${extra.n})</span>` : "";
+    return `<button type="button" class="chip ${cls || ""}${on ? " on" : ""}${off ? " off" : ""}" ${data} aria-pressed="${on}"${off ? " disabled" : ""}>${label}${n}</button>`;
+  };
 
   // ---------- CFE table ----------
   function cfeTable(ing, tree, final, copycat) {
@@ -95,15 +99,17 @@
     const label = [...f.flav, ...f.pro.map((p) => p.toLowerCase()), ...f.food].join(", ");
     const shown = state.showAll ? res.matches : res.matches.slice(0, 9);
     const best = res.best;
+    const chips = RB.feelingChips(f);
+    const feelChip = (c, group) => chip(`${c.emoji} ${esc(c.key)}`, c.on, `data-feel="${group}" data-v="${attr(c.key)}"`, "big", c);
     let out = `<section class="panel hero"><h1>😋 I'm feeling like eating…</h1>
-      <div class="step"><span class="num">1</span> Tap anything that sounds good ${any ? `<button class="btn quiet small" data-act="feel-reset">↺ Reset</button>` : ""}</div><p class="small muted">Pick a few to widen the search.</p>
-      <div class="chiplabel">Flavor</div><div class="chips">${D.flavors.map(([k, e]) => chip(`${e} ${esc(k)}`, f.flav.includes(k), `data-feel="flav" data-v="${attr(k)}"`, "big")).join("")}</div>
-      <div class="chiplabel">Protein</div><div class="chips">${D.proteins.map(([k, e]) => chip(`${e} ${esc(k)}`, f.pro.includes(k), `data-feel="pro" data-v="${attr(k)}"`, "big")).join("")}</div>
-      <div class="chiplabel">Food type</div><div class="chips">${D.foods.map(([k, e]) => chip(`${e} ${esc(k)}`, f.food.includes(k), `data-feel="food" data-v="${attr(k)}"`, "big")).join("")}</div>
+      <div class="step"><span class="num">1</span> Tap anything that sounds good ${any ? `<button class="btn quiet small" data-act="feel-reset">↺ Reset</button>` : ""}</div><p class="small muted">Pick a few to widen the search. Grey chips with (0) wouldn't match anything with what you've already picked.</p>
+      <div class="chiplabel">Flavor</div><div class="chips">${chips.flav.map((c) => feelChip(c, "flav")).join("")}</div>
+      <div class="chiplabel">Protein</div><div class="chips">${chips.pro.map((c) => feelChip(c, "pro")).join("")}</div>
+      <div class="chiplabel">Food type</div><div class="chips">${chips.food.map((c) => feelChip(c, "food")).join("")}</div>
     </section>`;
     if (!res.matches.length) return out + `<div class="callout info"><b>Nothing matches all of those yet.</b>Tap a chip again to remove it.</div>`;
     out += `<section class="panel"><div class="step"><span class="num">2</span> ${plural(res.matches.length, "dish")} ${label ? "match " + esc(label) : "to choose from"} — favorites first</div>
-      <p class="small muted">Sides, breakfast and desserts appear when you pick their food type.</p>
+      <p class="small muted">Dinners show first. Sides, breakfast and desserts appear when you pick their food type, or a flavor they have — like sweet.</p>
       <div class="grid">${shown.map((r) => card(r, res.miss[r.id], { best: best && r.id === best.id })).join("")}</div>
       ${res.matches.length > 9 ? `<p><button class="btn" data-act="show-all">${state.showAll ? "Show fewer" : `Show all ${res.matches.length}`}</button></p>` : ""}
       <div class="step"><span class="num">3</span> Tap what you already have</div>
@@ -131,15 +137,16 @@
   function viewBrowse() {
     const b = state.browse; const h = have();
     const { list, miss } = RB.browse(b, h);
-    const sel = (key, label, opts) => `<label>${label}<select data-browse="${key}">${opts.map(([v, l]) => `<option value="${attr(v)}"${b[key] === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
+    const opts = RB.catalogOptions();
+    const sel = (key, label, choices) => `<label>${label}<select data-browse="${key}">${choices.map(([v, l]) => `<option value="${attr(v)}"${b[key] === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
     return `<section class="panel"><h1>🔍 Browse recipes</h1>
       <div class="filters">
         <label class="wide">Search<input type="search" id="q" value="${attr(b.q)}" placeholder="Name or ingredient, e.g. ground beef" autocomplete="off"></label>
-        ${sel("food", "Food type", [["", "All food types"], ...D.foods.map(([k, e]) => [k, `${e} ${k}`])])}
-        ${sel("pro", "Protein", [["", "All proteins"], ...D.proteins.map(([k, e]) => [k, `${e} ${k}`])])}
-        ${sel("flav", "Flavor", [["", "Any flavor"], ...D.flavors.map(([k, e]) => [k, `${e} ${k}`])])}
-        ${sel("src", "Source", [["", "All sources"], ["Family", "🏠 Family"], ["Blue Apron", "💙 Blue Apron"], ["HelloFresh", "🌱 HelloFresh"], ["Web", "🌐 Web"]])}
-        ${sel("time", "Time", [["any", "Any time"], ["30", "30 min or less"], ["45", "45 min or less"], ["60", "1 hour or less"], ["long", "Over 1 hour"]])}
+        ${sel("food", "Food type", [["", "All food types"], ...opts.food.map((o) => [o.key, `${o.emoji} ${o.key}`])])}
+        ${sel("pro", "Protein", [["", "All proteins"], ...opts.pro.map((o) => [o.key, `${o.emoji} ${o.key}`])])}
+        ${sel("flav", "Flavor", [["", "Any flavor"], ...opts.flav.map((o) => [o.key, `${o.emoji} ${o.key}`])])}
+        ${sel("src", "Source", [["", "All sources"], ...opts.src.map((o) => [o.key, o.label])])}
+        ${sel("time", "Time", opts.time.map((o) => [o.value, o.label]))}
         ${sel("sort", "Sort", [["fav", "⭐ Favorites first"], ["az", "A to Z"], ["ready", "🛒 Fewest to buy"], ["time", "⏱️ Quickest"]])}
       </div>
       <p class="small muted" id="count">${list.length} of ${RB.RECIPES.length} recipes</p>
@@ -296,7 +303,7 @@
   document.addEventListener("click", (e) => {
     const t = e.target.closest("button, [data-copy]"); if (!t) return;
     const d = t.dataset;
-    if (d.feel) { const arr = state.feel[d.feel]; const i = arr.indexOf(d.v); if (i >= 0) arr.splice(i, 1); else arr.push(d.v); state.showAll = false; save(); return rerender(); }
+    if (d.feel) { if (t.disabled) return; const arr = state.feel[d.feel]; const i = arr.indexOf(d.v); if (i >= 0) arr.splice(i, 1); else arr.push(d.v); state.showAll = false; save(); return rerender(); }
     if (d.pantry !== undefined) { togglePantry(d.pantry); return rerender(); }
     if (d.plan) { const i = state.plan.indexOf(d.plan); if (i >= 0) { state.plan.splice(i, 1); toast("Removed from shopping list"); } else { state.plan.push(d.plan); toast("🛒 Added to shopping list"); } save(); return rerender(); }
     if (d.copy) return copy(COPY[d.copy] || "");

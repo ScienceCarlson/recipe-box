@@ -167,3 +167,7 @@ ul.notes { padding-left: 1.1rem; } ul.notes li { margin-bottom: .45rem; }
 @media print { .top, .foot, .noprint { display: none !important; } .panel { box-shadow: none; } table.cfe td.leaf { position: static; } }
 [hidden] { display: none !important; }
 .bar .lab { white-space: normal; overflow: visible; font-size: .86rem; line-height: 1.2; }
+
+.chip.off, .chip:disabled { opacity: .45; cursor: not-allowed; text-decoration: none; }
+.chip .n { font-size: .82em; font-weight: 600; opacity: .8; }
+.chip.on .n, .chip.off .n { opacity: .95; }

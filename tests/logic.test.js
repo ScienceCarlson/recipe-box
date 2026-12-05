@@ -33,6 +33,37 @@ t("feeling picker: favorites first, best match exists", () => {
   for (let i = 1; i < f.matches.length; i++) assert(f.matches[i - 1].n >= f.matches[i].n);
   const all = RB.feeling({}, have); assert(all.matches.every(r => !RB.DATA.nonMain.includes(r.food)));
 });
+t("sweet flavor matches desserts, breakfast and sides", () => {
+  const f = RB.feeling({ flav: ["sweet"] }, have);
+  assert(f.matches.length >= 5, "sweet should find dessert/breakfast recipes");
+  assert(f.matches.every(r => r.flav.includes("sweet")));
+  assert(f.matches.some(r => r.food === "Desserts & Breads"));
+  assert(f.matches.some(r => r.food === "Breakfast"));
+});
+t("no rendered option has zero matches", () => {
+  const o = RB.catalogOptions();
+  const check = (rows, label, key = "key") => rows.forEach(x => assert(x.n > 0, `${label} ${x[key]} has 0`));
+  check(o.food, "food"); check(o.pro, "pro"); check(o.flav, "flav"); check(o.src, "src"); check(o.time, "time", "value");
+  assert(o.food.length && o.pro.length && o.flav.length && o.src.length && o.time.length);
+  // default picker chips all have hits (sweet included, because desserts now match)
+  const chips = RB.feelingChips({ food: [], pro: [], flav: [] });
+  ["flav", "pro", "food"].forEach(g => chips[g].forEach(c => assert(c.n > 0 && !c.disabled, `default ${g} ${c.key} is ${c.n}`)));
+  // options are derived from data, not a stale hardcoded list: every used tag appears, unused ones don't
+  const usedFlav = new Set(RB.RECIPES.flatMap(r => r.flav));
+  assert.strictEqual(o.flav.length, usedFlav.size);
+  o.flav.forEach(x => assert(usedFlav.has(x.key)));
+  const usedFood = new Set(RB.RECIPES.map(r => r.food));
+  assert.strictEqual(o.food.length, usedFood.size);
+});
+t("picker disables chips that would be empty with the current selection", () => {
+  const chips = RB.feelingChips({ food: [], pro: ["Chicken"], flav: [] });
+  const sweet = chips.flav.find(c => c.key === "sweet");
+  assert(sweet && sweet.n === 0 && sweet.disabled, "sweet + chicken should be 0");
+  const cheesy = chips.flav.find(c => c.key === "cheesy");
+  assert(cheesy.n > 0 && !cheesy.disabled);
+  const desserts = chips.food.find(c => c.key === "Desserts & Breads");
+  assert(desserts && desserts.n === 0 && desserts.disabled);
+});
 t("blend breaks out into spices on shopping list", () => {
   const r = RB.RECIPES.find(x => RB.blendIdsOf(x).includes("southwest"));
   const s = RB.shopping([r.id], RB.haveFn([], false));

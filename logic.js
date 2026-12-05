@@ -133,16 +133,48 @@
   }
   const blendIdsOf = (r) => Array.from(new Set(r.ing.map(keyOf).filter((k) => k.startsWith("blend:")).map((k) => k.slice(6)))).filter((id) => BLEND_BY_ID[id]).sort();
 
+  // Catalog options: only values that appear on at least one recipe, in the data-file order.
+  const SRC_LABEL = { Family: "🏠 Family", "Blue Apron": "💙 Blue Apron", HelloFresh: "🌱 HelloFresh", Web: "🌐 Web" };
+  const SRC_ORDER = ["Family", "Blue Apron", "HelloFresh", "Web"];
+  const TIME_OPTS = [
+    { value: "any", label: "Any time" },
+    { value: "30", label: "30 min or less" },
+    { value: "45", label: "45 min or less" },
+    { value: "60", label: "1 hour or less" },
+    { value: "long", label: "Over 1 hour" },
+  ];
+  function timeMatches(r, time) {
+    if (!time || time === "any") return true;
+    if (r.min === null || r.min === undefined) return false;
+    return time === "long" ? r.min > 60 : r.min <= parseInt(time, 10);
+  }
+  function catalogOptions() {
+    const food = DATA.foods.filter(([k]) => RECIPES.some((r) => r.food === k)).map(([k, e]) => ({ key: k, emoji: e, n: RECIPES.filter((r) => r.food === k).length }));
+    const pro = DATA.proteins.filter(([k]) => RECIPES.some((r) => hasPro(r, k))).map(([k, e]) => ({ key: k, emoji: e, n: RECIPES.filter((r) => hasPro(r, k)).length }));
+    const flav = DATA.flavors.filter(([k]) => RECIPES.some((r) => r.flav.includes(k))).map(([k, e]) => ({ key: k, emoji: e, n: RECIPES.filter((r) => r.flav.includes(k)).length }));
+    const present = new Set(RECIPES.map((r) => r.src));
+    const srcKeys = [...SRC_ORDER.filter((s) => present.has(s)), ...[...present].filter((s) => !SRC_ORDER.includes(s)).sort()];
+    const src = srcKeys.map((k) => ({ key: k, label: SRC_LABEL[k] || k, n: RECIPES.filter((r) => r.src === k).length }));
+    const time = TIME_OPTS.filter((o) => o.value === "any" || RECIPES.some((r) => timeMatches(r, o.value)))
+      .map((o) => ({ ...o, n: o.value === "any" ? RECIPES.length : RECIPES.filter((r) => timeMatches(r, o.value)).length }));
+    return { food, pro, flav, src, time };
+  }
+
   // ---------- "I'm feeling like eating…" ----------
+  // Default list is dinners only. Sides, breakfast and desserts join in when you pick
+  // their food type, or a flavor/protein that actually appears on them (e.g. sweet).
+  function feelingMatch(r, fFood, fPro, fFlav) {
+    const flavHits = fFlav.filter((f) => r.flav.includes(f)).length;
+    if (fFood.length) { if (!fFood.includes(r.food)) return false; }
+    else if (NON_MAIN.has(r.food) && !fFlav.length && !fPro.length) return false;
+    if (fPro.length && !fPro.some((p) => hasPro(r, p))) return false;
+    if (fFlav.length && flavHits === 0) return false;
+    return true;
+  }
   function feeling(sel, have) {
     const fFood = sel.food || [], fPro = sel.pro || [], fFlav = sel.flav || [];
     const flavHits = (r) => fFlav.filter((f) => r.flav.includes(f)).length;
-    const matches = RECIPES.filter((r) => {
-      if (fFood.length ? !fFood.includes(r.food) : NON_MAIN.has(r.food)) return false;
-      if (fPro.length && !fPro.some((p) => hasPro(r, p))) return false;
-      if (fFlav.length && flavHits(r) === 0) return false;
-      return true;
-    });
+    const matches = RECIPES.filter((r) => feelingMatch(r, fFood, fPro, fFlav));
     const miss = {};
     matches.forEach((r) => { miss[r.id] = missingOf(r, have).length; });
     const byFav = [...matches].sort((a, b) => b.n - a.n || flavHits(b) - flavHits(a) || (b.hof ? 1 : 0) - (a.hof ? 1 : 0) || miss[a.id] - miss[b.id] || a.t.localeCompare(b.t));
@@ -152,6 +184,24 @@
     matches.forEach((r) => new Set(r.ing.map(keyOf).filter((k) => !k.startsWith("blend:") && !STAPLES.has(k))).forEach((k) => cnt.set(k, (cnt.get(k) || 0) + 1)));
     const keys = Array.from(cnt.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 24).map((e) => e[0]);
     return { matches: byFav, best, miss, keys, bestMissing: best ? missingOf(best, have) : [] };
+  }
+
+  // Picker chips with counts given the other selected groups. A chip with 0 hits
+  // under the current selections is marked disabled (still listed so you can see why).
+  function feelingChips(sel) {
+    const food = sel.food || [], pro = sel.pro || [], flav = sel.flav || [];
+    const cat = catalogOptions();
+    const count = (s) => RECIPES.filter((r) => feelingMatch(r, s.food || [], s.pro || [], s.flav || [])).length;
+    const mark = (list, group, selected) => list.map((o) => {
+      const n = count({ food, pro, flav, [group]: [o.key] });
+      const on = selected.includes(o.key);
+      return { ...o, n, on, disabled: n === 0 && !on };
+    });
+    return {
+      flav: mark(cat.flav, "flav", flav),
+      pro: mark(cat.pro, "pro", pro),
+      food: mark(cat.food, "food", food),
+    };
   }
 
   // ---------- browse ----------
@@ -164,10 +214,7 @@
       if (f.pro && !hasPro(r, f.pro)) return false;
       if (f.food && r.food !== f.food) return false;
       if (f.flav && !r.flav.includes(f.flav)) return false;
-      if (f.time && f.time !== "any") {
-        if (r.min === null || r.min === undefined) return false;
-        if (f.time === "long" ? r.min <= 60 : r.min > parseInt(f.time, 10)) return false;
-      }
+      if (!timeMatches(r, f.time)) return false;
       if (ql) {
         const hay = [r.t, r.sub || "", r.food, r.pro, r.src, ...r.flav, ...r.ing.map((i) => `${i[1]} ${keyOf(i)}`)].join(" ").toLowerCase();
         if (!ql.split(/\s+/).every((w) => hay.includes(w))) return false;
@@ -260,6 +307,6 @@
     DATA, RECIPES, BLENDS, BLEND_BY_ID, BY_ID, STAPLES, TIERS, FOOD_EMOJI, FLAV_EMOJI, PRO_EMOJI,
     norm, keyOf, isOptional, hasPro, parseQty, fmtNum, fmtQty, haveFn, needsOf, missingOf, layoutTree, classifyOp,
     catEmoji, proEmoji, recipeEmoji, blendIdsOf, feeling, browse, shopping, ranked, allIngredientKeys,
-    spicePantry, spiceText, blendUsedIn, taste,
+    spicePantry, spiceText, blendUsedIn, taste, catalogOptions, feelingChips, timeMatches, TIME_OPTS,
   };
 });
