@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carlson Recipe Box</title>
+<meta name="description" content="The Carlson family's recipes: family docs, Blue Apron and HelloFresh favorites, copycat spice blends and a what-to-buy helper.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#e8590c" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1917" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Recipe Box">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/"><span class="logo">🍳</span> Carlson Recipe Box</a>
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <a href="#/" data-tab="feeling">😋 Feeling like…</a>
+    <a href="#/browse" data-tab="browse">🔍 Browse</a>
+    <a href="#/pantry" data-tab="pantry">🧺 On hand</a>
+    <a href="#/shopping" data-tab="shopping">🛒 List <span class="badge" id="planCount" hidden></span></a>
+    <a href="#/spices" data-tab="spices">🧂 Spices</a>
+    <a href="#/taste" data-tab="taste">📊 Our taste</a>
+    <a href="#/fix" data-tab="fix">🛠️ To fix</a>
+  </nav>
+</header>
+<main id="app" tabindex="-1"><p class="loading">Loading recipes…</p></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<footer class="foot">Built by Recipe Bot from the family Drive Recipes folder and the scanned Blue Apron &amp; HelloFresh cards. Your on-hand list and shopping list are saved on this device only.</footer>
+<noscript><p style="padding:1rem">This recipe box needs JavaScript turned on.</p></noscript>
+<script src="data.js"></script>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
