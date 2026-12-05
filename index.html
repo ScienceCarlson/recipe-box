@@ -2,12 +2,50 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+(function(){
+  var KEY="carlson-recipe-box-theme";
+  function systemDark(){ return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches; }
+  function saved(){ try { return localStorage.getItem(KEY); } catch(e){ return null; } }
+  function effective(){ var s=saved(); return (s==="light"||s==="dark") ? s : (systemDark()?"dark":"light"); }
+  function apply(){
+    var s=saved();
+    if (s==="light"||s==="dark") document.documentElement.setAttribute("data-theme", s);
+    else document.documentElement.removeAttribute("data-theme");
+    var t=effective();
+    var metas=document.querySelectorAll('meta[name="theme-color"]');
+    metas.forEach(function(m){ m.setAttribute("content", t==="dark" ? "#17130f" : "#e8590c"); });
+    document.documentElement.style.colorScheme = t;
+  }
+  apply();
+  window.CRBTheme = {
+    key: KEY, effective: effective, apply: apply,
+    toggle: function(){
+      var next=effective()==="dark"?"light":"dark";
+      try { localStorage.setItem(KEY, next); } catch(e){}
+      apply(); sync();
+    },
+    sync: sync
+  };
+  function sync(){
+    var t=effective();
+    var b=document.getElementById("themeBtn");
+    if(!b) return;
+    var toLight = t==="dark";
+    b.setAttribute("aria-label", toLight ? "Switch to light mode" : "Switch to dark mode");
+    b.setAttribute("title", toLight ? "Light mode" : "Dark mode");
+    b.textContent = toLight ? "☀️" : "🌙";
+  }
+  if (window.matchMedia) {
+    try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function(){ if(!saved()) { apply(); sync(); } }); } catch(e){}
+  }
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Carlson Recipe Box</title>
 <meta name="description" content="The Carlson family's recipes: family docs, Blue Apron and HelloFresh favorites, copycat spice blends and a what-to-buy helper.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#e8590c" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1c1917" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e8590c">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -21,7 +59,10 @@
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="#/"><span class="logo">🍳</span> Carlson Recipe Box</a>
+  <div class="toprow">
+    <a class="brand" href="#/"><span class="logo">🍳</span> Carlson Recipe Box</a>
+    <button type="button" class="theme-btn" id="themeBtn" aria-label="Switch to dark mode" title="Dark mode">🌙</button>
+  </div>
   <nav class="tabs" id="tabs" aria-label="Sections">
     <a href="#/" data-tab="feeling">😋 Feeling like…</a>
     <a href="#/browse" data-tab="browse">🔍 Browse</a>
@@ -39,5 +80,6 @@
 <script src="data.js"></script>
 <script src="logic.js"></script>
 <script src="app.js"></script>
+<script>if (window.CRBTheme) { document.getElementById("themeBtn").addEventListener("click", CRBTheme.toggle); CRBTheme.sync(); }</script>
 </body>
 </html>

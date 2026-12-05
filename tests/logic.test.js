@@ -76,6 +76,45 @@ t("browse filters + sort", () => {
   assert(RB.browse({ time: "30" }, have).list.every(r => r.min <= 30));
   assert(RB.browse({ src: "Family" }, have).list.every(r => r.src === "Family"));
 });
+t("ham does not match pistachio salad or beer bread, but does match ham recipes", () => {
+  const names = RB.browse({ q: "ham" }, have).list.map(r => r.t);
+  const ranked = RB.ranked(have, 20, "ham").map(o => o.x.t);
+  assert(!names.some(t => /pistachio|beer bread/i.test(t)), "browse: " + names.join(", "));
+  assert(!ranked.some(t => /pistachio|beer bread/i.test(t)), "ranked: " + ranked.join(", "));
+  assert(names.some(t => /ham pasta/i.test(t)));
+  assert(names.includes("Egg Casserole (Egg Bake)"));
+  assert(names.some(t => /potato soup/i.test(t)));
+  assert.strictEqual(names.length, 3);
+  assert.deepStrictEqual([...names].sort(), [...ranked].sort());
+});
+t("ingredient search uses whole words and sensible plurals", () => {
+  assert(RB.queryMatchesText("egg", "2 large eggs"));
+  assert(RB.queryMatchesText("eggs", "1 egg"));
+  assert(RB.queryMatchesText("tomato", "diced tomatoes"));
+  assert(RB.queryMatchesText("tomatoes", "tomato paste"));
+  assert(RB.queryMatchesText("pea", "green peas"));
+  assert(RB.queryMatchesText("corn", "creamed corn"));
+  assert(RB.queryMatchesText("rice", "jasmine rice"));
+  assert(RB.queryMatchesText("oil", "olive oil"));
+  assert(RB.queryMatchesText("ham", "1/2 lb ham, small chunks"));
+  assert(!RB.queryMatchesText("ham", "graham crackers"));
+  assert(!RB.queryMatchesText("ham", "pistachio pudding"));
+  assert(!RB.queryMatchesText("ham", "beer"));
+  assert(!RB.queryMatchesText("pea", "peach jam"));
+  assert(!RB.queryMatchesText("pea", "peanuts"));
+  assert(!RB.queryMatchesText("corn", "cornstarch"));
+  assert(!RB.queryMatchesText("rice", "rice vinegar"));
+  assert(!RB.queryMatchesKey("graham crackers", "ham"));
+  assert(RB.queryMatchesKey("ham", "HAM"));
+  const udon = RB.RECIPES.find(r => /udon/i.test(r.t));
+  assert(udon && !RB.queryMatchesRecipe(udon, "rice"));
+});
+t("norm stems each word so pantry plurals work and cheese is not chopped", () => {
+  assert.strictEqual(RB.norm("mashed potatoes"), RB.norm("mashed potato"));
+  assert.strictEqual(RB.norm("cheese"), "cheese");
+  assert(RB.haveFn(["eggs"], false)("egg"));
+  assert(RB.haveFn(["tomato"], false)("tomatoes"));
+});
 t("spice pantry + taste", () => {
   const sp = RB.spicePantry(); assert(sp.length > 20); assert(sp.some(s => s.tier === RB.TIERS[0]));
   ["food", "flavor", "protein"].forEach(v => assert(RB.taste(v).length > 2));

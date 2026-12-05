@@ -17,7 +17,49 @@
 
   RECIPES.forEach((r) => { r.flav = r.flav || []; r.n = r.n || 1; r.links = r.links || []; r.steps = r.steps || []; });
 
-  const norm = (s) => String(s).toLowerCase().trim().replace(/\s+/g, " ").replace(/(es|s)$/, "");
+  // Token helpers: whole words, with simple English plurals (egg/eggs, tomato/tomatoes).
+  // Short words (ham, oil, pea, egg) are never stemmed, so "ham" will not match "graham".
+  function words(s) {
+    return (String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[a-z0-9]+/g) || []);
+  }
+  function stemWord(w) {
+    const x = String(w).toLowerCase();
+    if (x.length <= 3) return x;
+    if (x.endsWith("ies") && x.length > 4 && !/[aeiou]ies$/.test(x)) return x.slice(0, -3) + "y";
+    if (x.endsWith("oes") && x.length > 4) return x.slice(0, -2);
+    if (/(?:ches|shes|sses|xes|zes)$/.test(x) && x.length > 4) return x.slice(0, -2);
+    if (x.endsWith("s") && !x.endsWith("ss") && !x.endsWith("us") && !x.endsWith("is")) return x.slice(0, -1);
+    return x;
+  }
+  // Don't treat the modifiers in "rice vinegar" / "vanilla extract" as the food itself.
+  const SKIP_BEFORE = new Set(["vinegar", "extract"]);
+  function indexTokens(text) {
+    const raw = words(text);
+    const out = [];
+    for (let i = 0; i < raw.length; i++) {
+      let skip = false;
+      for (let j = i + 1; j < raw.length && j <= i + 2; j++) {
+        if (SKIP_BEFORE.has(raw[j])) { skip = true; break; }
+      }
+      if (skip) continue;
+      out.push(stemWord(raw[i]));
+    }
+    raw.forEach((w) => { if (SKIP_BEFORE.has(w)) out.push(stemWord(w)); });
+    return out;
+  }
+  function queryMatchesText(query, text) {
+    const q = words(query).map(stemWord);
+    if (!q.length) return false;
+    const t = new Set(indexTokens(text));
+    return q.every((w) => t.has(w));
+  }
+  function recipeSearchText(r) {
+    return [r.t, r.sub || "", r.pro, r.src, ...(r.flav || []), ...(r.ing || []).map((i) => `${i[0] || ""} ${i[1]} ${i[2] || ""}`)].join(" ");
+  }
+  function queryMatchesRecipe(r, query) { return queryMatchesText(query, recipeSearchText(r)); }
+  function queryMatchesKey(key, query) { return queryMatchesText(query, key); }
+
+  const norm = (s) => words(s).map(stemWord).join(" ");
   const keyOf = (i) => String(i[2] != null ? i[2] : i[1]).toLowerCase();
   const isOptional = (i) => /optional/i.test(i[0]) || /optional|crossed out/i.test(i[1]);
   const hasPro = (r, p) => r.pro.toLowerCase().includes(p.toLowerCase().slice(0, 3));
@@ -206,7 +248,7 @@
 
   // ---------- browse ----------
   function browse(f, have) {
-    const ql = (f.q || "").trim().toLowerCase();
+    const ql = (f.q || "").trim();
     const miss = {};
     RECIPES.forEach((r) => { miss[r.id] = missingOf(r, have).length; });
     const list = RECIPES.filter((r) => {
@@ -215,10 +257,7 @@
       if (f.food && r.food !== f.food) return false;
       if (f.flav && !r.flav.includes(f.flav)) return false;
       if (!timeMatches(r, f.time)) return false;
-      if (ql) {
-        const hay = [r.t, r.sub || "", r.food, r.pro, r.src, ...r.flav, ...r.ing.map((i) => `${i[1]} ${keyOf(i)}`)].join(" ").toLowerCase();
-        if (!ql.split(/\s+/).every((w) => hay.includes(w))) return false;
-      }
+      if (ql && !queryMatchesRecipe(r, ql)) return false;
       return true;
     }).sort((a, b) => (f.sort === "ready" ? miss[a.id] - miss[b.id] : f.sort === "time" ? (a.min == null ? 999 : a.min) - (b.min == null ? 999 : b.min) : f.sort === "az" ? 0 : b.n - a.n || (b.hof ? 1 : 0) - (a.hof ? 1 : 0)) || a.t.localeCompare(b.t));
     return { list, miss };
@@ -247,8 +286,9 @@
     return { items, onHandCount: onHand.size, text, recipes: recs };
   }
 
-  function ranked(have, limit) {
-    return RECIPES.map((x) => ({ x, miss: missingOf(x, have) }))
+  function ranked(have, limit, query) {
+    const src = (query && String(query).trim()) ? RECIPES.filter((r) => queryMatchesRecipe(r, query)) : RECIPES;
+    return src.map((x) => ({ x, miss: missingOf(x, have) }))
       .sort((a, b) => a.miss.length - b.miss.length || b.x.n - a.x.n || a.x.t.localeCompare(b.x.t)).slice(0, limit || 12);
   }
 
@@ -308,5 +348,6 @@
     norm, keyOf, isOptional, hasPro, parseQty, fmtNum, fmtQty, haveFn, needsOf, missingOf, layoutTree, classifyOp,
     catEmoji, proEmoji, recipeEmoji, blendIdsOf, feeling, browse, shopping, ranked, allIngredientKeys,
     spicePantry, spiceText, blendUsedIn, taste, catalogOptions, feelingChips, timeMatches, TIME_OPTS,
+    words, stemWord, queryMatchesText, queryMatchesRecipe, queryMatchesKey, recipeSearchText,
   };
 });

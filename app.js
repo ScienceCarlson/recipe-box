@@ -189,8 +189,8 @@
   function viewPantry() {
     const h = have(); const ps = pantrySet();
     const pf = state.pFilter.trim().toLowerCase();
-    const sugg = RB.allIngredientKeys().filter((k) => !ps.has(RB.norm(k)) && (!pf || k.includes(pf))).slice(0, pf ? 60 : 30);
-    const rk = RB.ranked(h, 12);
+    const sugg = RB.allIngredientKeys().filter((k) => !ps.has(RB.norm(k)) && (!pf || RB.queryMatchesKey(k, pf))).slice(0, pf ? 60 : 30);
+    const rk = RB.ranked(h, pf ? 40 : 12, pf || undefined);
     return `<section class="panel"><h1>🧺 What's on hand</h1>
       <p class="muted small">Tap a green item to remove it. Saved on this device only (each phone keeps its own list).</p>
       <div class="chips">${state.pantry.length ? state.pantry.map((k) => chip(`✓ ${esc(k)}`, false, `data-pantry="${attr(k)}"`, "have")).join("") : `<span class="muted">Nothing yet.</span>`}</div>
@@ -201,10 +201,11 @@
       <div class="chips" id="sugg">${sugg.map((k) => chip(`+ ${esc(k)}`, false, `data-pantry="${attr(k)}"`, "small")).join("")}</div>
       ${pf && !ps.has(RB.norm(pf)) ? `<button class="btn" data-act="add-filter">➕ Add “${esc(pf)}”</button>` : ""}
     </section>
-    <section class="panel"><h2>🍽️ What can I make now?</h2><p class="small muted">Fewest items to buy first, then favorites.</p>
-      <div class="scroll"><table class="list"><thead><tr><th>Recipe</th><th class="num">To buy</th><th>Missing</th></tr></thead><tbody>
+    <section class="panel"><h2>🍽️ ${pf ? `Recipes that use “${esc(pf)}”` : "What can I make now?"}</h2>
+      <p class="small muted">${pf ? `Only recipes whose ingredients or title include “${esc(pf)}” as a whole word. ` : ""}Fewest items to buy first, then favorites.</p>
+      ${rk.length ? `<div class="scroll"><table class="list"><thead><tr><th>Recipe</th><th class="num">To buy</th><th>Missing</th></tr></thead><tbody>
       ${rk.map((o) => `<tr><td><a href="${rlink(o.x.id)}">${RB.recipeEmoji(o.x)} ${esc(o.x.t)}</a>${o.x.n >= 2 ? " ⭐" : ""}</td><td class="num">${o.miss.length}</td><td class="small muted">${esc(o.miss.slice(0, 5).map((n) => n.key).join(", "))}${o.miss.length > 5 ? "…" : ""}</td></tr>`).join("")}
-      </tbody></table></div></section>`;
+      </tbody></table></div>` : `<div class="callout info"><b>No recipes match “${esc(pf)}”.</b>Try another word, or clear the box to see what’s closest with what’s on hand.</div>`}</section>`;
   }
 
   function viewShopping() {
