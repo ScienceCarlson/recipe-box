@@ -190,6 +190,38 @@
     if (r.min === null || r.min === undefined) return false;
     return time === "long" ? r.min > 60 : r.min <= parseInt(time, 10);
   }
+  // ---------- recipe notes ----------
+  // Permanent notes live in data.js (recipe.notes). User notes are saved per device, keyed by recipe id:
+  // { "<recipeId>": ["note", ...] }. cleanNotes trims, drops empties/non-strings, and removes duplicates.
+  function cleanNotes(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    const seen = new Set();
+    list.forEach((n) => { if (typeof n !== "string") return; const v = n.trim().replace(/\s+/g, " "); const k = v.toLowerCase(); if (v && !seen.has(k)) { seen.add(k); out.push(v); } });
+    return out;
+  }
+  function combineNotes(r, userStore) {
+    const permanent = cleanNotes(r && r.notes);
+    const raw = userStore && r && typeof userStore === "object" ? userStore[r.id] : [];
+    const permKeys = new Set(permanent.map((n) => n.toLowerCase()));
+    const user = cleanNotes(raw).filter((n) => !permKeys.has(n.toLowerCase()));
+    return { permanent, user, all: [...permanent, ...user], count: permanent.length + user.length };
+  }
+  function addUserNote(userStore, id, text) {
+    const store = userStore && typeof userStore === "object" && !Array.isArray(userStore) ? { ...userStore } : {};
+    const v = typeof text === "string" ? text.trim().replace(/\s+/g, " ") : "";
+    if (!v) return store;
+    store[id] = cleanNotes([...(Array.isArray(store[id]) ? store[id] : []), v]);
+    return store;
+  }
+  function removeUserNote(userStore, id, index) {
+    const store = userStore && typeof userStore === "object" && !Array.isArray(userStore) ? { ...userStore } : {};
+    const list = cleanNotes(store[id]);
+    list.splice(index, 1);
+    if (list.length) store[id] = list; else delete store[id];
+    return store;
+  }
+
   function catalogOptions() {
     const food = DATA.foods.filter(([k]) => RECIPES.some((r) => r.food === k)).map(([k, e]) => ({ key: k, emoji: e, n: RECIPES.filter((r) => r.food === k).length }));
     const pro = DATA.proteins.filter(([k]) => RECIPES.some((r) => hasPro(r, k))).map(([k, e]) => ({ key: k, emoji: e, n: RECIPES.filter((r) => hasPro(r, k)).length }));
@@ -349,5 +381,6 @@
     catEmoji, proEmoji, recipeEmoji, blendIdsOf, feeling, browse, shopping, ranked, allIngredientKeys,
     spicePantry, spiceText, blendUsedIn, taste, catalogOptions, feelingChips, timeMatches, TIME_OPTS,
     words, stemWord, queryMatchesText, queryMatchesRecipe, queryMatchesKey, recipeSearchText,
+    cleanNotes, combineNotes, addUserNote, removeUserNote,
   };
 });

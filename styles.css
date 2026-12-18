@@ -196,3 +196,18 @@ ul.notes { padding-left: 1.1rem; } ul.notes li { margin-bottom: .45rem; }
 .chip.off, .chip:disabled { opacity: .45; cursor: not-allowed; text-decoration: none; }
 .chip .n { font-size: .82em; font-weight: 600; opacity: .8; }
 .chip.on .n, .chip.off .n { opacity: .95; }
+
+/* Recipe notes */
+.notes { border: 1px solid var(--line-strong); border-left: 5px solid var(--accent); border-radius: 12px; background: var(--accent-soft); padding: .7rem .8rem; margin: .8rem 0; color: var(--ink); }
+.notes.empty { padding: .5rem .7rem; background: var(--card); border-style: dashed; border-left-style: solid; margin: .7rem 0; }
+.notes-head { font-weight: 800; font-size: 1.02rem; }
+.notes.empty .notes-head { font-weight: 700; font-size: .95rem; color: var(--muted); }
+.note-list { list-style: none; padding: 0; margin: .45rem 0 .6rem; display: grid; gap: .4rem; }
+.note { display: flex; align-items: flex-start; gap: .5rem; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .5rem .65rem; font-size: 1rem; line-height: 1.35; }
+.note-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.note.perm { font-weight: 600; }
+.note.mine { border-style: dashed; }
+.note-del { flex: none; width: 1.9rem; height: 1.9rem; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--card); color: var(--muted); cursor: pointer; font-size: .85rem; line-height: 1; padding: 0; }
+.note-del:hover, .note-del:focus-visible { color: var(--ink); border-color: var(--accent); }
+.notes .addrow { margin-top: .45rem; }
+.notes.empty .addrow { margin-top: .35rem; }

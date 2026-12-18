@@ -17,6 +17,11 @@
       if (v.feel && typeof v.feel === "object") ["food", "pro", "flav"].forEach((k) => { if (Array.isArray(v.feel[k])) state.feel[k] = v.feel[k].filter((x) => typeof x === "string"); });
     }
   } catch (e) { /* storage blocked */ }
+  const NOTES_KEY = "carlson-recipe-box-notes-v1"; // { "<recipeId>": ["user note", ...] }, this device only
+  let userNotes = {};
+  try { const v = JSON.parse(localStorage.getItem(NOTES_KEY) || "{}"); if (v && typeof v === "object" && !Array.isArray(v)) userNotes = v; } catch (e) { /* storage blocked */ }
+  const saveNotes = () => { try { localStorage.setItem(NOTES_KEY, JSON.stringify(userNotes)); } catch (e) { /* ignore */ } };
+
   const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ pantry: state.pantry, staples: state.staples, plan: state.plan, feel: state.feel })); } catch (e) { /* ignore */ } };
   const have = () => RB.haveFn(state.pantry, state.staples);
   const pantrySet = () => new Set(state.pantry.map(RB.norm));
@@ -89,6 +94,20 @@
     if (!items.length) return `<div class="callout good"><b>✅ Everything is on hand.</b></div>`;
     return `<div class="scroll"><table class="list"><thead><tr><th>Item</th><th>Amount</th><th>For</th></tr></thead><tbody>${items.map((s) =>
       `<tr><td>${esc(s.item)}${s.blends.length ? ` <span class="pill p-web">🧂 ${esc(s.blends.join(", "))}</span>` : ""}</td><td>${esc(s.amt)}</td><td class="muted small">${esc(s.for.join(", "))}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+
+  function notesSection(r) {
+    const n = RB.combineNotes(r, userNotes);
+    const has = n.count > 0;
+    const items = [
+      ...n.permanent.map((t) => `<li class="note perm"><span class="note-text">📌 ${esc(t)}</span></li>`),
+      ...n.user.map((t, i) => `<li class="note mine"><span class="note-text">✏️ ${esc(t)}</span><button type="button" class="note-del noprint" data-note-del="${i}" data-id="${attr(r.id)}" aria-label="Delete this note" title="Delete this note">✕</button></li>`),
+    ].join("");
+    return `<section class="notes${has ? " has" : " empty"}" aria-label="Notes">
+      <div class="notes-head">📝 Notes${has ? ` <span class="muted small">(${n.count})</span>` : ""}</div>
+      ${has ? `<ul class="note-list">${items}</ul>` : ""}
+      <div class="addrow noprint"><input type="text" id="noteInput" maxlength="300" placeholder="${has ? "Add another note…" : "Add a note for next time…"}" autocomplete="off" enterkeyhint="done" aria-label="New note"><button type="button" class="btn" data-act="add-note" data-id="${attr(r.id)}">➕ Add</button></div>
+    </section>`;
   }
 
   // ---------- views ----------
@@ -164,6 +183,7 @@
         <div class="row noprint"><button class="btn ${inPlan ? "quiet" : "primary"}" data-plan="${attr(r.id)}">${inPlan ? "✓ On shopping list" : "➕ Add to shopping list"}</button><button class="btn quiet" data-act="share" data-id="${attr(r.id)}">🔗 Copy link</button></div></div>
       ${r.sub ? `<p class="muted">${esc(r.sub)}</p>` : ""}
       <div class="pills">${favPills(r)}${srcPill(r.src)}${timePill(r)}</div>
+      ${notesSection(r)}
       <dl class="props">
         ${prop("Serves", esc(r.serv || ""))}
         ${prop("Food type", `${RB.catEmoji(r)} ${esc(r.food)}`)}
@@ -304,12 +324,25 @@
   document.addEventListener("click", (e) => {
     const t = e.target.closest("button, [data-copy]"); if (!t) return;
     const d = t.dataset;
+    if (d.noteDel !== undefined) {
+      const list = RB.cleanNotes(userNotes[d.id]);
+      const what = list[+d.noteDel];
+      if (what !== undefined && confirm(`Delete this note?\n\n“${what}”`)) { userNotes = RB.removeUserNote(userNotes, d.id, +d.noteDel); saveNotes(); rerender(); }
+      return;
+    }
     if (d.feel) { if (t.disabled) return; const arr = state.feel[d.feel]; const i = arr.indexOf(d.v); if (i >= 0) arr.splice(i, 1); else arr.push(d.v); state.showAll = false; save(); return rerender(); }
     if (d.pantry !== undefined) { togglePantry(d.pantry); return rerender(); }
     if (d.plan) { const i = state.plan.indexOf(d.plan); if (i >= 0) { state.plan.splice(i, 1); toast("Removed from shopping list"); } else { state.plan.push(d.plan); toast("🛒 Added to shopping list"); } save(); return rerender(); }
     if (d.copy) return copy(COPY[d.copy] || "");
     if (d.taste) { state.taste = d.taste; return rerender(); }
     switch (d.act) {
+      case "add-note": {
+        const inp = document.getElementById("noteInput"); const v = inp ? inp.value.trim() : "";
+        if (!v) { if (inp) inp.focus(); return; }
+        userNotes = RB.addUserNote(userNotes, d.id, v); saveNotes(); rerender();
+        toast("📝 Note saved on this device");
+        return;
+      }
       case "feel-reset": state.feel = { food: [], pro: [], flav: [] }; save(); return rerender();
       case "show-all": state.showAll = !state.showAll; return rerender();
       case "add-item": { const inp = document.getElementById("addItem"); const v = inp && inp.value.trim(); if (v && !pantrySet().has(RB.norm(v))) togglePantry(v); return rerender(); }
@@ -333,6 +366,7 @@
   });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
+    if (e.target.id === "noteInput") { e.preventDefault(); document.querySelector('[data-act="add-note"]').click(); return; }
     if (e.target.id === "addItem") { e.preventDefault(); document.querySelector('[data-act="add-item"]').click(); }
     if (e.target.id === "pfilter") { e.preventDefault(); const v = state.pFilter.trim(); if (v) { togglePantry(v); state.pFilter = ""; rerender(); document.getElementById("pfilter").focus(); } }
   });
@@ -344,6 +378,6 @@
   }
 
   window.addEventListener("hashchange", () => render(false));
-  window.addEventListener("storage", (e) => { if (e.key === STORE_KEY) location.reload(); });
+  window.addEventListener("storage", (e) => { if (e.key === STORE_KEY || e.key === NOTES_KEY) location.reload(); });
   render(false);
 })();

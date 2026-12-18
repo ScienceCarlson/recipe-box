@@ -119,6 +119,32 @@ t("spice pantry + taste", () => {
   const sp = RB.spicePantry(); assert(sp.length > 20); assert(sp.some(s => s.tier === RB.TIERS[0]));
   ["food", "flavor", "protein"].forEach(v => assert(RB.taste(v).length > 2));
 });
+t("Creamy Dijon Dill Chicken has its two permanent notes", () => {
+  const r = RB.BY_ID["hf-creamy-dijon-dill-chicken"];
+  assert(r, "recipe id exists");
+  assert.strictEqual(r.t, "Creamy Dijon Dill Chicken");
+  assert.deepStrictEqual(r.notes, ["Add extra flavor/seasoning to the potatoes.", "The chicken takes a while if cooking it in the pan."]);
+  assert.deepStrictEqual(RB.RECIPES.filter(x => x.notes).map(x => x.id), ["hf-creamy-dijon-dill-chicken"]);
+});
+t("recipe notes: combine permanent + local, normalize, add, remove", () => {
+  const r = RB.BY_ID["hf-creamy-dijon-dill-chicken"];
+  const plain = RB.combineNotes(RB.BY_ID["lasagna"] || RB.RECIPES.find(x => !x.notes), {});
+  assert.strictEqual(plain.count, 0);
+  let store = RB.addUserNote({}, r.id, "  Use   more dill  ");
+  store = RB.addUserNote(store, r.id, "use more dill"); // duplicate ignored
+  store = RB.addUserNote(store, r.id, "   ");            // blank ignored
+  store = RB.addUserNote(store, r.id, "Add extra flavor/seasoning to the potatoes."); // same as permanent
+  store = RB.addUserNote(store, "other-recipe", "Only for another recipe");
+  const c = RB.combineNotes(r, store);
+  assert.strictEqual(c.permanent.length, 2);
+  assert.deepStrictEqual(c.user, ["Use more dill"]);
+  assert.strictEqual(c.count, 3);
+  assert.deepStrictEqual(RB.cleanNotes(["a", 3, null, "", " a "]), ["a"]);
+  store = RB.removeUserNote(store, r.id, 0);
+  assert.strictEqual(RB.combineNotes(r, store).user.length, 0);
+  assert.deepStrictEqual(RB.combineNotes(r, store).permanent, r.notes); // permanent notes untouched
+  assert.deepStrictEqual(store["other-recipe"], ["Only for another recipe"]);
+});
 console.log(`\n${ok} checks passed`);
 console.log("counts:", { recipes: RB.RECIPES.length, favorites: RB.RECIPES.filter(r => r.n >= 2).length, fix: RB.RECIPES.filter(r => r.fix && r.fix.length).length, blends: RB.BLENDS.length, spices: RB.spicePantry().length, tiers: RB.TIERS.map(t => RB.spicePantry().filter(s => s.tier === t).length) });
 console.log("taste food:", RB.taste("food").slice(0, 4).map(x => x.join(" ")).join(" | "));
