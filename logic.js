@@ -54,7 +54,8 @@
     return q.every((w) => t.has(w));
   }
   function recipeSearchText(r) {
-    return [r.t, r.sub || "", r.pro, r.src, ...(r.flav || []), ...(r.ing || []).map((i) => `${i[0] || ""} ${i[1]} ${i[2] || ""}`)].join(" ");
+    const blendParts = (r.ing || []).map(keyOf).filter((k) => k.startsWith("blend:")).flatMap((k) => { const b = BLEND_BY_ID[k.slice(6)]; return b ? b.comps.map((c) => `${c[1]} ${c[2] || ""}`) : []; });
+    return [r.t, r.sub || "", r.pro, r.src, ...(r.flav || []), ...(r.ing || []).map((i) => `${i[0] || ""} ${i[1]} ${i[2] || ""}`), ...blendParts].join(" ");
   }
   function queryMatchesRecipe(r, query) { return queryMatchesText(query, recipeSearchText(r)); }
   function queryMatchesKey(key, query) { return queryMatchesText(query, key); }

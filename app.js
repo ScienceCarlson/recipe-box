@@ -76,7 +76,7 @@
     const body = rows.map((cells) => "<tr>" + cells.map((c) => {
       if (c.kind === "leaf") {
         const i = ing[c.idx]; const isBlend = RB.keyOf(i).startsWith("blend:");
-        return `<td class="leaf${isBlend ? " blendrow" : ""}" colspan="${c.cs}">${i[0] ? `<span class="amt">${esc(i[0])}</span> ` : ""}${esc(i[1])}${isBlend ? `<span class="bl">◆ copycat recipe above</span>` : ""}</td>`;
+        return `<td class="leaf${isBlend ? " blendrow" : ""}" colspan="${c.cs}">${i[0] ? `<span class="amt">${esc(i[0])}</span> ` : ""}${esc(i[1])}${isBlend ? `<span class="bl">◆ see dropdown above</span>` : ""}</td>`;
       }
       if (c.kind === "op") return `<td class="op k-${RB.classifyOp(c.text)}" rowspan="${c.rs}" colspan="${c.cs}">${esc(c.text)}</td>`;
       return `<td class="final k-rest" rowspan="${c.rs}">${esc(final)}</td>`;
@@ -85,10 +85,19 @@
   }
   const LEGEND = `<div class="legend"><span class="pill k-prep">🔪 Prep / chop</span><span class="pill k-mix">🥣 Mix</span><span class="pill k-cook">🔥 Cook / heat</span><span class="pill k-bake">♨️ Bake / roast</span><span class="pill k-rest">🍽️ Rest / serve</span></div>`;
   const statusPill = (s) => `<span class="status ${s === "Printed on card" ? "s-printed" : s === "Published by HelloFresh" ? "s-published" : "s-estimated"}">${esc(s)}</span>`;
-  function blendBox(b) {
+  function blendBody(b) {
     const tree = [b.op, ...b.comps.map((_c, i) => i)];
+    return `<p class="small">${statusPill(b.status)} ${esc(b.note)}</p>${cfeTable(b.comps, tree, b.name, true)}`;
+  }
+  // Spices page: the selected blend stays expanded.
+  function blendBox(b) {
     return `<div class="blendbox"><h3>◆ ${esc(b.name)} copycat <span class="muted small">makes ${esc(b.makes)}</span></h3>
-      <p class="small">${statusPill(b.status)} ${esc(b.note)}</p>${cfeTable(b.comps, tree, b.name, true)}</div>`;
+      ${blendBody(b)}</div>`;
+  }
+  // Recipe page: optional dropdown, collapsed until tapped.
+  function blendDropdown(b) {
+    return `<details class="blendbox"><summary><span class="chev" aria-hidden="true"></span><span class="blendtitle">🧂 How to make: ${esc(b.name)} <span class="muted small">(makes ${esc(b.makes)})</span></span><span class="tapcue small">Tap for recipe</span></summary>
+      ${blendBody(b)}</details>`;
   }
   function shopTable(items) {
     if (!items.length) return `<div class="callout good"><b>✅ Everything is on hand.</b></div>`;
@@ -194,7 +203,7 @@
       </dl>
       ${r.tip ? `<div class="callout"><b>💡 Tip</b>${esc(r.tip)}</div>` : ""}
       ${r.fix && r.fix.length ? `<div class="callout warn"><b>🛠️ Incomplete in the source</b>${esc(r.fix.join(" "))}${r.guess ? ` My guess, shown in the table: ${esc(r.guess.join(" "))}` : ""}</div>` : r.guess && r.guess.length ? `<div class="callout info"><b>✏️ Filled in</b>${esc(r.guess.join(" "))}</div>` : ""}
-      ${blends.map(blendBox).join("")}
+      ${blends.map(blendDropdown).join("")}
       <h2>📐 The recipe at a glance</h2>
       <p class="small muted">Read left to right: ingredients on the left, then each step joins the rows it spans, ending with the finished dish. On a phone, swipe the table sideways — the ingredient column stays put.</p>
       ${LEGEND}${cfeTable(r.ing, r.tree, r.t, false)}

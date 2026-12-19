@@ -159,6 +159,45 @@ t("Instant Pot Tex-Mex Cheesy Beef & Rice is present, noted, and searchable", ()
   assert.strictEqual(leaves.length, r.ing.length); assert.strictEqual(new Set(leaves).size, r.ing.length);
   ["beef", "minute steak", "instant pot", "rice"].forEach(q => assert(RB.browse({ q }, have).list.some(x => x.id === r.id), "search: " + q));
 });
+
+t("every blend reference points at a blend with ingredients", () => {
+  let refs = 0;
+  RB.RECIPES.forEach(r => r.ing.forEach(i => {
+    const k = RB.keyOf(i);
+    if (!k.startsWith("blend:")) return;
+    refs++;
+    const b = RB.BLEND_BY_ID[k.slice(6)];
+    assert(b, r.id + " references missing " + k);
+    assert(Array.isArray(b.comps) && b.comps.length > 0, b.id + " has no ingredients");
+    b.comps.forEach(c => assert(c[1] && String(c[1]).trim(), b.id + " has an empty component"));
+  }));
+  assert(refs > 0);
+  assert.strictEqual(new Set(RB.BLENDS.map(b => b.id)).size, RB.BLENDS.length, "blend ids are unique");
+});
+
+t("Instant Pot Tex-Mex Cheesy Beef & Rice spells out its spice blend", () => {
+  const r = RB.BY_ID["instant-pot-tex-mex-cheesy-beef-rice"];
+  assert(r.ing.some(i => RB.keyOf(i) === "blend:tex-mex-beef-rice"), "recipe links the blend");
+  const b = RB.BLEND_BY_ID["tex-mex-beef-rice"];
+  assert.strictEqual(b.name, "Tex-Mex Beef & Rice Spice Blend");
+  assert.deepStrictEqual(b.comps.map(c => c[1]), ["garlic powder", "ground cumin", "chili powder", "smoked paprika", "onion powder", "¼ tsp ancho chile powder or pinch red pepper flakes"]);
+  assert(!r.ing.some(i => ["garlic powder", "ground cumin", "chili powder", "smoked paprika", "onion powder"].includes(i[1])), "spices are only inside the blend row");
+  const text = r.steps.join(" ") + " " + JSON.stringify(r.tree);
+  assert(!/Southwest spice blend/i.test(text), "no stale Southwest blend reference");
+  assert(!/\bthe spice blend\b/i.test(text), "steps name the blend instead of 'the spice blend'");
+  assert((text.match(/Tex-Mex Beef & Rice Spice Blend/g) || []).length >= 3);
+  ["beef", "minute steak", "instant pot", "rice", "cumin", "smoked paprika"].forEach(q => assert(RB.browse({ q }, have).list.some(x => x.id === r.id), "search: " + q));
+  const shop = RB.shopping([r.id], RB.haveFn([], false)).text.toLowerCase();
+  ["garlic powder", "cumin", "chili powder", "smoked paprika", "onion powder"].forEach(x => assert(shop.includes(x), "shopping lists " + x));
+});
+
+t("taco seasoning, ranch mix, queso blanco and Mexican crema have how-to-make dropdowns", () => {
+  const want = { "egg-bake": ["taco-seasoning"], "taco-casserole": ["taco-seasoning"], "taco-soup": ["taco-seasoning", "ranch-mix"], "hf-southwest-corn-zucchini-flautas": ["queso-blanco"], "ba-mole-bowls": ["mexican-crema"], "ba-empanadas": ["mexican-crema"] };
+  Object.entries(want).forEach(([id, bids]) => bids.forEach(bid => {
+    assert(RB.BY_ID[id].ing.some(i => RB.keyOf(i) === "blend:" + bid), id + " links " + bid);
+    assert(RB.BLEND_BY_ID[bid].comps.length > 0);
+  }));
+});
 console.log(`\n${ok} checks passed`);
 console.log("counts:", { recipes: RB.RECIPES.length, favorites: RB.RECIPES.filter(r => r.n >= 2).length, fix: RB.RECIPES.filter(r => r.fix && r.fix.length).length, blends: RB.BLENDS.length, spices: RB.spicePantry().length, tiers: RB.TIERS.map(t => RB.spicePantry().filter(s => s.tier === t).length) });
 console.log("taste food:", RB.taste("food").slice(0, 4).map(x => x.join(" ")).join(" | "));
