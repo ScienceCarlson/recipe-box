@@ -224,3 +224,15 @@ ul.notes { padding-left: 1.1rem; } ul.notes li { margin-bottom: .45rem; }
 .note-del:hover, .note-del:focus-visible { color: var(--ink); border-color: var(--accent); }
 .notes .addrow { margin-top: .45rem; }
 .notes.empty .addrow { margin-top: .35rem; }
+
+/* Spice Mixes category + "Used in" cross-reference */
+.p-spice { background: #efe6fb; color: #5b2d91; border-color: #d3c0ef; font-weight: 700; }
+.usedin { border: 1px solid var(--line-strong); border-left: 5px solid #7c4dbe; border-radius: 12px; background: var(--card); padding: .6rem .8rem .3rem; margin: 1rem 0; }
+.usedin h2 { margin: .1rem 0 .4rem; font-size: 1.1rem; }
+ul.usedin-list { list-style: none; padding: 0; margin: 0 0 .4rem; display: grid; gap: .3rem; }
+ul.usedin-list li { padding: .3rem .1rem; border-bottom: 1px dashed var(--line); }
+ul.usedin-list li:last-child { border-bottom: 0; }
+ul.usedin-list a { font-weight: 600; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .p-spice { background: #3a2a55; color: #e2d2fb; border-color: #5a4480; } :root:not([data-theme="light"]) .usedin { border-left-color: #b695ea; } }
+:root[data-theme="dark"] .p-spice { background: #3a2a55; color: #e2d2fb; border-color: #5a4480; }
+:root[data-theme="dark"] .usedin { border-left-color: #b695ea; }

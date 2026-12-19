@@ -6,7 +6,7 @@ const RB = require("../logic.js")(global.RECIPE_DATA);
 const have = RB.haveFn(["mashed potatoes"], true);
 let ok = 0; const t = (name, fn) => { fn(); ok++; console.log("✓", name); };
 
-t("81 recipes, unique ids", () => { assert.strictEqual(RB.RECIPES.length, 81); assert.strictEqual(new Set(RB.RECIPES.map(r => r.id)).size, RB.RECIPES.length); });
+t("83 recipes, unique ids", () => { assert.strictEqual(RB.RECIPES.length, 83); assert.strictEqual(new Set(RB.RECIPES.map(r => r.id)).size, RB.RECIPES.length); });
 t("every CFE tree covers every ingredient once", () => RB.RECIPES.forEach(r => {
   const rows = RB.layoutTree(r.ing.length, r.tree);
   const leaves = rows.flat().filter(c => c.kind === "leaf").map(c => c.idx);
@@ -126,7 +126,7 @@ t("Creamy Dijon Dill Chicken has its two permanent notes", () => {
   assert(r, "recipe id exists");
   assert.strictEqual(r.t, "Creamy Dijon Dill Chicken");
   assert.deepStrictEqual(r.notes, ["Add extra flavor/seasoning to the potatoes.", "The chicken takes a while if cooking it in the pan."]);
-  assert.deepStrictEqual(RB.RECIPES.filter(x => x.notes).map(x => x.id), ["hf-creamy-dijon-dill-chicken", "instant-pot-tex-mex-cheesy-beef-rice"]);
+  assert.deepStrictEqual(RB.RECIPES.filter(x => x.notes).map(x => x.id), ["hf-creamy-dijon-dill-chicken", "instant-pot-tex-mex-cheesy-beef-rice", "spice-mix-southwest", "spice-mix-fry"]);
 });
 t("recipe notes: combine permanent + local, normalize, add, remove", () => {
   const r = RB.BY_ID["hf-creamy-dijon-dill-chicken"];
@@ -197,6 +197,36 @@ t("taco seasoning, ranch mix, queso blanco and Mexican crema have how-to-make dr
     assert(RB.BY_ID[id].ing.some(i => RB.keyOf(i) === "blend:" + bid), id + " links " + bid);
     assert(RB.BLEND_BY_ID[bid].comps.length > 0);
   }));
+});
+t("Spice Mixes jar recipes exist, match their blends, and cross-reference the recipes that use them", () => {
+  assert(RB.DATA.foods.some(([k, e]) => k === "Spice Mixes" && e === "🧂"));
+  assert(RB.DATA.nonMain.includes("Spice Mixes"), "spice mixes are not dinner recommendations");
+  const cases = [["spice-mix-southwest", "southwest", 13, "Southwest Spice Blend (Pantry Jar Batch)"], ["spice-mix-fry", "fry", 5, "Fry Seasoning (Pantry Jar Batch)"]];
+  cases.forEach(([id, blend, n, title]) => {
+    const r = RB.BY_ID[id];
+    assert(r, id + " exists");
+    assert.strictEqual(r.t, title);
+    assert.strictEqual(r.food, "Spice Mixes");
+    assert.strictEqual(r.src, "Family");
+    assert.strictEqual(r.makesBlend, blend);
+    assert.strictEqual(r.notes.length, 2);
+    const used = RB.blendUsedIn(RB.BLEND_BY_ID[blend]).filter(x => x.id !== id);
+    assert.strictEqual(used.length, n, id + " used in " + used.length);
+    const rows = RB.layoutTree(r.ing.length, r.tree);
+    const leaves = rows.flat().filter(c => c.kind === "leaf").map(c => c.idx);
+    assert.strictEqual(new Set(leaves).size, r.ing.length);
+  });
+  assert.deepStrictEqual(RB.BY_ID["spice-mix-southwest"].ing.map(i => [i[0], i[2]]), [["¼ cup (4 Tbsp)", "garlic powder"], ["2 Tbsp", "cumin"], ["2 Tbsp", "chili powder"]]);
+  assert.deepStrictEqual(RB.BY_ID["spice-mix-fry"].ing.map(i => [i[0], i[2]]), [["3 Tbsp", "paprika"], ["3 Tbsp", "garlic powder"], ["3 Tbsp", "onion powder"]]);
+  assert.strictEqual(RB.BY_ID["spice-mix-southwest"].serv, "½ cup (8 Tbsp · 8 recipe packets)");
+  assert.strictEqual(RB.BY_ID["spice-mix-fry"].serv, "9 Tbsp (just over ½ cup · 9 recipe packets)");
+  const h = RB.haveFn([], false);
+  assert(!RB.feeling({}, h).matches.some(r => r.food === "Spice Mixes"), "default picker hides spice mixes");
+  assert(!RB.feeling({ flav: ["spicy"] }, h).matches.some(r => r.food === "Spice Mixes"));
+  assert(!RB.feeling({ pro: ["Vegetarian"] }, h).matches.some(r => r.food === "Spice Mixes"));
+  assert.deepStrictEqual(RB.feeling({ food: ["Spice Mixes"] }, h).matches.map(r => r.id).sort(), ["spice-mix-fry", "spice-mix-southwest"]);
+  assert.strictEqual(RB.browse({ food: "Spice Mixes" }, h).list.length, 2);
+  assert.strictEqual(RB.catalogOptions().food.find(o => o.key === "Spice Mixes").n, 2);
 });
 console.log(`\n${ok} checks passed`);
 console.log("counts:", { recipes: RB.RECIPES.length, favorites: RB.RECIPES.filter(r => r.n >= 2).length, fix: RB.RECIPES.filter(r => r.fix && r.fix.length).length, blends: RB.BLENDS.length, spices: RB.spicePantry().length, tiers: RB.TIERS.map(t => RB.spicePantry().filter(s => s.tier === t).length) });

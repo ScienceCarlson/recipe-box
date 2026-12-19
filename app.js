@@ -51,6 +51,7 @@
     const m = r.min; const c = m == null ? "t-none" : m <= 30 ? "t-quick" : m <= 45 ? "t-mid" : m <= 60 ? "t-hour" : "t-long";
     return `<span class="pill ${c}">⏱️ ${esc(r.time || "time not listed")}</span>`;
   }
+  const foodPill = (r) => (r.food === "Spice Mixes" ? `<span class="pill p-spice">🧂 Spice Mixes</span>` : "");
   const favPills = (r) => (r.n >= 2 ? `<span class="pill p-fav">⭐ Favorite · ordered ${r.n}×</span>` : "") + (r.hof ? `<span class="pill p-hof">🏆 Hall of Fame</span>` : "");
   const flavText = (r) => r.flav.map((f) => `${RB.FLAV_EMOJI[f] || ""} ${esc(f)}`).join(" · ");
 
@@ -59,8 +60,8 @@
     return `<a class="card${opts.best ? " best" : ""}" href="${rlink(r.id)}">
       <div class="title">${opts.best ? "🏅 " : ""}${RB.recipeEmoji(r)} ${esc(r.t)}</div>
       ${r.sub ? `<div class="sub">${esc(r.sub)}</div>` : ""}
-      <div class="pills">${favPills(r)}${srcPill(r.src)}${timePill(r)}</div>
-      <div class="meta">${esc(r.pro)} · ${esc(r.food)}${r.flav.length ? " · " + flavText(r) : ""}</div>
+      <div class="pills">${favPills(r)}${srcPill(r.src)}${foodPill(r)}${timePill(r)}</div>
+      <div class="meta">${r.pro ? esc(r.pro) + " · " : ""}${esc(r.food)}${r.flav.length ? " · " + flavText(r) : ""}</div>
       <div class="meta ${miss === 0 ? "need0" : "needn"}">${miss === 0 ? "✅ Everything on hand" : `🛒 ${miss} to buy`}${r.fix && r.fix.length ? " · 🛠️ needs a fix" : ""}</div>
     </a>`;
   }
@@ -137,7 +138,7 @@
     </section>`;
     if (!res.matches.length) return out + `<div class="callout info"><b>Nothing matches all of those yet.</b>Tap a chip again to remove it.</div>`;
     out += `<section class="panel"><div class="step"><span class="num">2</span> ${plural(res.matches.length, "dish")} ${label ? "match " + esc(label) : "to choose from"} — favorites first</div>
-      <p class="small muted">Dinners show first. Sides, breakfast and desserts appear when you pick their food type, or a flavor they have — like sweet.</p>
+      <p class="small muted">Dinners show first. Sides, breakfast, desserts and spice mixes appear when you pick their food type, or a flavor they have — like sweet.</p>
       <div class="grid">${shown.map((r) => card(r, res.miss[r.id], { best: best && r.id === best.id })).join("")}</div>
       ${res.matches.length > 9 ? `<p><button class="btn" data-act="show-all">${state.showAll ? "Show fewer" : `Show all ${res.matches.length}`}</button></p>` : ""}
       <div class="step"><span class="num">3</span> Tap what you already have</div>
@@ -181,6 +182,14 @@
       <div class="grid" id="results">${list.map((r) => card(r, miss[r.id])).join("")}</div></section>`;
   }
 
+  function usedInPanel(r) {
+    if (!r.makesBlend || !RB.BLEND_BY_ID[r.makesBlend]) return "";
+    const used = RB.blendUsedIn(RB.BLEND_BY_ID[r.makesBlend]).filter((x) => x.id !== r.id)
+      .sort((a, b) => (b.n >= 2) - (a.n >= 2) || a.t.localeCompare(b.t));
+    return `<section class="usedin" aria-label="Used in recipes"><h2>🔗 Used in ${used.length} recipe${used.length === 1 ? "" : "s"}</h2>
+      <ul class="usedin-list">${used.map((x) => `<li><a href="${rlink(x.id)}">${RB.recipeEmoji(x)} ${esc(x.t)}</a>${x.n >= 2 ? ` <span class="pill p-fav">⭐ Favorite · ordered ${x.n}×</span>` : ""}</li>`).join("")}</ul></section>`;
+  }
+
   function viewRecipe(id) {
     const r = RB.BY_ID[id];
     if (!r) return `<section class="panel"><h1>🤔 Recipe not found</h1><p>That link doesn't match a recipe anymore. <a href="#/browse">Browse all recipes</a>.</p></section>`;
@@ -191,12 +200,12 @@
     return `<article class="panel"><div class="dhead"><h1>${RB.recipeEmoji(r)} ${esc(r.t)}</h1>
         <div class="row noprint"><button class="btn ${inPlan ? "quiet" : "primary"}" data-plan="${attr(r.id)}">${inPlan ? "✓ On shopping list" : "➕ Add to shopping list"}</button><button class="btn quiet" data-act="share" data-id="${attr(r.id)}">🔗 Copy link</button></div></div>
       ${r.sub ? `<p class="muted">${esc(r.sub)}</p>` : ""}
-      <div class="pills">${favPills(r)}${srcPill(r.src)}${timePill(r)}</div>
+      <div class="pills">${favPills(r)}${srcPill(r.src)}${foodPill(r)}${timePill(r)}</div>
       ${notesSection(r)}
       <dl class="props">
-        ${prop("Serves", esc(r.serv || ""))}
+        ${prop(r.makesBlend ? "Makes" : "Serves", esc(r.serv || ""))}
         ${prop("Food type", `${RB.catEmoji(r)} ${esc(r.food)}`)}
-        ${prop("Protein", `${RB.proEmoji(r)} ${esc(r.pro)}`)}
+        ${prop("Protein", r.pro ? `${RB.proEmoji(r)} ${esc(r.pro)}` : "")}
         ${prop("Flavors", flavText(r))}
         ${prop("To buy", miss === 0 ? "✅ Nothing — everything is on hand" : `🛒 ${plural(miss, "item")} (list below)`)}
         ${prop("Open", r.links.length ? `<span class="links">${r.links.map((l) => `<a class="btn quiet small" href="${attr(l.href)}" target="_blank" rel="noopener">↗ ${esc(l.label)}</a>`).join("")}</span>` : "")}
@@ -209,6 +218,7 @@
       ${LEGEND}${cfeTable(r.ing, r.tree, r.t, false)}
       <h2>📝 ${r.src === "HelloFresh" && r.serv && String(r.serv).startsWith("2") ? "Steps from the card (lightly shortened, 2-serving amounts)" : "Original steps"}</h2>
       <ol class="steps">${r.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+      ${usedInPanel(r)}
       <h2>🛒 What to buy</h2>
       <p class="small muted">${shop.onHandCount} item${shop.onHandCount === 1 ? "" : "s"} already on hand are left off. Set what you have on <a href="#/pantry">🧺 On hand</a>.</p>
       ${shopTable(shop.items)}${shop.items.length ? copyBtn(shop.text) : ""}
