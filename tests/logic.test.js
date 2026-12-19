@@ -6,7 +6,7 @@ const RB = require("../logic.js")(global.RECIPE_DATA);
 const have = RB.haveFn(["mashed potatoes"], true);
 let ok = 0; const t = (name, fn) => { fn(); ok++; console.log("✓", name); };
 
-t("80+ recipes, unique ids", () => { assert(RB.RECIPES.length >= 80); assert.strictEqual(new Set(RB.RECIPES.map(r => r.id)).size, RB.RECIPES.length); });
+t("81 recipes, unique ids", () => { assert.strictEqual(RB.RECIPES.length, 81); assert.strictEqual(new Set(RB.RECIPES.map(r => r.id)).size, RB.RECIPES.length); });
 t("every CFE tree covers every ingredient once", () => RB.RECIPES.forEach(r => {
   const rows = RB.layoutTree(r.ing.length, r.tree);
   const leaves = rows.flat().filter(c => c.kind === "leaf").map(c => c.idx);
@@ -72,7 +72,9 @@ t("blend breaks out into spices on shopping list", () => {
   assert(!s2.items.some(i => i.blends.includes(RB.BLEND_BY_ID.southwest.name)));
 });
 t("browse filters + sort", () => {
-  assert(RB.browse({ q: "ground beef" }, have).list.every(r => JSON.stringify(r).toLowerCase().includes("ground beef")));
+  const gb = RB.browse({ q: "ground beef" }, have).list;
+  assert(gb.length > 0 && gb.every(r => RB.queryMatchesRecipe(r, "ground beef")));
+  assert(gb.some(r => JSON.stringify(r).toLowerCase().includes("ground beef")));
   assert(RB.browse({ time: "30" }, have).list.every(r => r.min <= 30));
   assert(RB.browse({ src: "Family" }, have).list.every(r => r.src === "Family"));
 });
@@ -124,7 +126,7 @@ t("Creamy Dijon Dill Chicken has its two permanent notes", () => {
   assert(r, "recipe id exists");
   assert.strictEqual(r.t, "Creamy Dijon Dill Chicken");
   assert.deepStrictEqual(r.notes, ["Add extra flavor/seasoning to the potatoes.", "The chicken takes a while if cooking it in the pan."]);
-  assert.deepStrictEqual(RB.RECIPES.filter(x => x.notes).map(x => x.id), ["hf-creamy-dijon-dill-chicken"]);
+  assert.deepStrictEqual(RB.RECIPES.filter(x => x.notes).map(x => x.id), ["hf-creamy-dijon-dill-chicken", "instant-pot-tex-mex-cheesy-beef-rice"]);
 });
 t("recipe notes: combine permanent + local, normalize, add, remove", () => {
   const r = RB.BY_ID["hf-creamy-dijon-dill-chicken"];
@@ -144,6 +146,18 @@ t("recipe notes: combine permanent + local, normalize, add, remove", () => {
   assert.strictEqual(RB.combineNotes(r, store).user.length, 0);
   assert.deepStrictEqual(RB.combineNotes(r, store).permanent, r.notes); // permanent notes untouched
   assert.deepStrictEqual(store["other-recipe"], ["Only for another recipe"]);
+});
+t("Instant Pot Tex-Mex Cheesy Beef & Rice is present, noted, and searchable", () => {
+  const r = RB.BY_ID["instant-pot-tex-mex-cheesy-beef-rice"];
+  assert(r, "new recipe id exists");
+  assert.strictEqual(r.t, "Instant Pot Tex-Mex Cheesy Beef & Rice");
+  assert.strictEqual(r.notes.length, 3);
+  assert.strictEqual(RB.combineNotes(r, {}).permanent.length, 3);
+  assert.strictEqual(r.food, "Tacos & Mexican"); assert.strictEqual(r.pro, "Beef"); assert.strictEqual(r.serv, "4");
+  const rows = RB.layoutTree(r.ing.length, r.tree);
+  const leaves = rows.flat().filter(c => c.kind === "leaf").map(c => c.idx);
+  assert.strictEqual(leaves.length, r.ing.length); assert.strictEqual(new Set(leaves).size, r.ing.length);
+  ["beef", "minute steak", "instant pot", "rice"].forEach(q => assert(RB.browse({ q }, have).list.some(x => x.id === r.id), "search: " + q));
 });
 console.log(`\n${ok} checks passed`);
 console.log("counts:", { recipes: RB.RECIPES.length, favorites: RB.RECIPES.filter(r => r.n >= 2).length, fix: RB.RECIPES.filter(r => r.fix && r.fix.length).length, blends: RB.BLENDS.length, spices: RB.spicePantry().length, tiers: RB.TIERS.map(t => RB.spicePantry().filter(s => s.tier === t).length) });
